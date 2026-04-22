@@ -1,0 +1,20 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-accent"></span>
+            <span class="brand-name">Inventory</span>
+            <span class="brand-sub">System</span>
+        </div>
+        <NavMenu />
+    </aside>
+    <main class="main-content">
+        <header class="topbar">
+            <DbSwitcher />
+        </header>
+        <div class="page-body">
+            @Body
+        </div>
+    </main>
+</div>

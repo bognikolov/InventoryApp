@@ -1,0 +1,155 @@
+@page "/products"
+@rendermode InteractiveServer
+@using Inventory.Core.Models
+@using Inventory.Core.ViewModels
+@using Inventory.Blazor.Components
+@using System.Globalization
+@inject ProductViewModel Vm
+@inject Inventory.Blazor.Services.DatabaseSettingsService SettingsService
+@implements IDisposable
+
+<div class="page-header">
+    <h1 class="page-title">Products</h1>
+</div>
+
+<div class="filter-card">
+    <div class="filter-panel">
+        <div class="filter-field">
+            <label class="filter-label">Search</label>
+            <input type="text"
+                   class="filter-input"
+                   value="@Vm.SearchText"
+                   @oninput="e => Vm.SearchText = e.Value?.ToString() ?? string.Empty" />
+        </div>
+    </div>
+    <div class="filter-actions">
+        <button class="btn btn--secondary" @onclick="HandleClear">Clear</button>
+        <button class="btn btn--primary" @onclick="HandleSearch">Search</button>
+        <button class="btn btn--primary" @onclick="HandleAddNew">Add New</button>
+    </div>
+</div>
+
+<DynamicList TItem="Product"
+             Items="Vm.List.Items"
+             Columns="Vm.List.Columns"
+             SelectedItem="_selectedProduct"
+             OnItemSelected="HandleItemSelected" />
+
+@if (_selectedProduct is not null && Vm.EditingItem is null)
+{
+    <div class="selection-bar">
+        <span class="selection-label">Selected:</span>
+        <span class="selection-value">
+            @_selectedProduct.Name — @_selectedProduct.Price.ToString("F2")€ — Qty: @_selectedProduct.Qty
+        </span>
+        <button class="btn btn--secondary btn--sm" @onclick="HandleEditSelected">Edit</button>
+        <button class="btn btn--danger btn--sm" @onclick="HandleDeleteSelected">Delete</button>
+        <button class="selection-clear" @onclick="() => _selectedProduct = null">✕</button>
+    </div>
+}
+
+@if (Vm.EditingItem is not null)
+{
+    <div class="edit-panel">
+        <div class="edit-panel__fields">
+            <div class="filter-field">
+                <label class="filter-label">Name</label>
+                <input type="text"
+                       class="filter-input"
+                       value="@Vm.EditingItem.Name"
+                       @oninput="e => Vm.EditingItem.Name = e.Value?.ToString() ?? string.Empty" />
+            </div>
+            <div class="filter-field">
+                <label class="filter-label">Price</label>
+                <input type="number"
+                       step="0.01"
+                       class="filter-input filter-input--narrow"
+                       value="@Vm.EditingItem.Price.ToString(CultureInfo.InvariantCulture)"
+                       @oninput="e => { if (decimal.TryParse(e.Value?.ToString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var v)) Vm.EditingItem.Price = v; }" />
+            </div>
+            <div class="filter-field">
+                <label class="filter-label">Qty</label>
+                <input type="number"
+                       class="filter-input filter-input--narrow"
+                       value="@Vm.EditingItem.Qty"
+                       @oninput="e => { if (int.TryParse(e.Value?.ToString(), out var v)) Vm.EditingItem.Qty = v; }" />
+            </div>
+        </div>
+        <div class="edit-panel__actions">
+            <button class="btn btn--secondary" @onclick="HandleCancel">Cancel</button>
+            <button class="btn btn--primary" @onclick="HandleSave">Save</button>
+        </div>
+    </div>
+}
+
+@code {
+    private Product? _selectedProduct;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SettingsService.OnChanged += HandleDbChanged;
+        await Vm.LoadAsync();
+    }
+
+    private async void HandleDbChanged()
+    {
+        try
+        {
+            await Vm.LoadAsync();
+        }
+        catch { }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        SettingsService.OnChanged -= HandleDbChanged;
+    }
+
+    private async Task HandleSearch()
+    {
+        await Vm.LoadAsync();
+        StateHasChanged();
+    }
+
+    private void HandleClear() => Vm.SearchText = string.Empty;
+
+    private void HandleAddNew()
+    {
+        _selectedProduct = null;
+        Vm.AddNew();
+    }
+
+    private void HandleItemSelected(Product product) => _selectedProduct = product;
+
+    private void HandleEditSelected()
+    {
+        if (_selectedProduct is null)
+            return;
+        Vm.EditingItem = new Product
+        {
+            Id = _selectedProduct.Id,
+            Name = _selectedProduct.Name,
+            Price = _selectedProduct.Price,
+            Qty = _selectedProduct.Qty
+        };
+    }
+
+    private async Task HandleDeleteSelected()
+    {
+        if (_selectedProduct is null)
+            return;
+        await Vm.DeleteAsync(_selectedProduct);
+        _selectedProduct = null;
+        StateHasChanged();
+    }
+
+    private async Task HandleSave()
+    {
+        await Vm.SaveAsync();
+        _selectedProduct = null;
+        StateHasChanged();
+    }
+
+    private void HandleCancel() => Vm.CancelEdit();
+}

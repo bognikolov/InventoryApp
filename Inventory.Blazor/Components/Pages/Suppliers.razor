@@ -1,0 +1,143 @@
+@page "/suppliers"
+@rendermode InteractiveServer
+@using Inventory.Core.Models
+@using Inventory.Core.ViewModels
+@using Inventory.Blazor.Components
+@inject SupplierViewModel Vm
+@inject Inventory.Blazor.Services.DatabaseSettingsService SettingsService
+@implements IDisposable
+
+<div class="page-header">
+    <h1 class="page-title">Suppliers</h1>
+</div>
+
+<div class="filter-card">
+    <div class="filter-panel">
+        <div class="filter-field">
+            <label class="filter-label">Search</label>
+            <input type="text"
+                   class="filter-input"
+                   value="@Vm.SearchText"
+                   @oninput="e => Vm.SearchText = e.Value?.ToString() ?? string.Empty" />
+        </div>
+    </div>
+    <div class="filter-actions">
+        <button class="btn btn--secondary" @onclick="HandleClear">Clear</button>
+        <button class="btn btn--primary" @onclick="HandleSearch">Search</button>
+        <button class="btn btn--primary" @onclick="HandleAddNew">Add New</button>
+    </div>
+</div>
+
+<DynamicList TItem="Supplier"
+             Items="Vm.List.Items"
+             Columns="Vm.List.Columns"
+             SelectedItem="_selectedSupplier"
+             OnItemSelected="HandleItemSelected" />
+
+@if (_selectedSupplier is not null && Vm.EditingItem is null)
+{
+    <div class="selection-bar">
+        <span class="selection-label">Selected:</span>
+        <span class="selection-value">@_selectedSupplier.Company — @_selectedSupplier.Phone</span>
+        <button class="btn btn--secondary btn--sm" @onclick="HandleEditSelected">Edit</button>
+        <button class="btn btn--danger btn--sm" @onclick="HandleDeleteSelected">Delete</button>
+        <button class="selection-clear" @onclick="() => _selectedSupplier = null">✕</button>
+    </div>
+}
+
+@if (Vm.EditingItem is not null)
+{
+    <div class="edit-panel">
+        <div class="edit-panel__fields">
+            <div class="filter-field">
+                <label class="filter-label">Company</label>
+                <input type="text"
+                       class="filter-input"
+                       value="@Vm.EditingItem.Company"
+                       @oninput="e => Vm.EditingItem.Company = e.Value?.ToString() ?? string.Empty" />
+            </div>
+            <div class="filter-field">
+                <label class="filter-label">Phone</label>
+                <input type="text"
+                       class="filter-input"
+                       value="@Vm.EditingItem.Phone"
+                       @oninput="e => Vm.EditingItem.Phone = e.Value?.ToString() ?? string.Empty" />
+            </div>
+        </div>
+        <div class="edit-panel__actions">
+            <button class="btn btn--secondary" @onclick="HandleCancel">Cancel</button>
+            <button class="btn btn--primary" @onclick="HandleSave">Save</button>
+        </div>
+    </div>
+}
+
+@code {
+    private Supplier? _selectedSupplier;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SettingsService.OnChanged += HandleDbChanged;
+        await Vm.LoadAsync();
+    }
+
+    private async void HandleDbChanged()
+    {
+        try
+        {
+            await Vm.LoadAsync();
+        }
+        catch { }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        SettingsService.OnChanged -= HandleDbChanged;
+    }
+
+    private async Task HandleSearch()
+    {
+        await Vm.LoadAsync();
+        StateHasChanged();
+    }
+
+    private void HandleClear() => Vm.SearchText = string.Empty;
+
+    private void HandleAddNew()
+    {
+        _selectedSupplier = null;
+        Vm.AddNew();
+    }
+
+    private void HandleItemSelected(Supplier supplier) => _selectedSupplier = supplier;
+
+    private void HandleEditSelected()
+    {
+        if (_selectedSupplier is null)
+            return;
+        Vm.EditingItem = new Supplier
+        {
+            Id = _selectedSupplier.Id,
+            Company = _selectedSupplier.Company,
+            Phone = _selectedSupplier.Phone
+        };
+    }
+
+    private async Task HandleDeleteSelected()
+    {
+        if (_selectedSupplier is null)
+            return;
+        await Vm.DeleteAsync(_selectedSupplier);
+        _selectedSupplier = null;
+        StateHasChanged();
+    }
+
+    private async Task HandleSave()
+    {
+        await Vm.SaveAsync();
+        _selectedSupplier = null;
+        StateHasChanged();
+    }
+
+    private void HandleCancel() => Vm.CancelEdit();
+}

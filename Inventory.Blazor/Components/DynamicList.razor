@@ -1,0 +1,72 @@
+@typeparam TItem
+@using Inventory.Core.ViewModels
+
+<div class="list-container">
+    @if (Items is null || Items.Count == 0)
+    {
+        <div class="list-empty">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="11" cy="11" r="8" />
+                <path d="M21 21l-4.35-4.35" />
+            </svg>
+            <span>No results found</span>
+        </div>
+    }
+    else
+    {
+        <table class="data-table">
+            <thead>
+                <tr>
+                    @foreach (var col in VisibleColumns)
+                    {
+                        <th class="data-th">@col.Header</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Items)
+                {
+                    var localItem = item;
+                    <tr class="data-row @(ReferenceEquals(item, SelectedItem) ? "data-row--selected" : "")"
+                        @onclick="() => HandleRowClick(localItem)">
+                        @foreach (var col in VisibleColumns)
+                        {
+                            <td class="data-td">@GetValue(localItem, col.PropertyName)</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public List<TItem> Items { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public List<ColumnDescriptor> Columns { get; set; } = new();
+
+    [Parameter]
+    public EventCallback<TItem> OnItemSelected { get; set; }
+
+    [Parameter]
+    public TItem? SelectedItem { get; set; }
+
+    private IEnumerable<ColumnDescriptor> VisibleColumns => Columns.Where(c => c.IsVisible);
+
+    private string? GetValue(TItem item, string propertyName)
+    {
+        if (item is null) return null;
+        var prop = typeof(TItem).GetProperty(propertyName);
+        var value = prop?.GetValue(item);
+        if (value is decimal d) return d.ToString("F2");
+        return value?.ToString();
+    }
+
+    private async Task HandleRowClick(TItem item)
+    {
+        SelectedItem = item;
+        await OnItemSelected.InvokeAsync(item);
+    }
+}

@@ -1,0 +1,74 @@
+@rendermode InteractiveServer
+@using Inventory.Core.Data
+@using Inventory.Blazor.Services
+@inject DatabaseSettingsService SettingsService
+@inject DatabaseSettings Settings
+
+<div class="db-switcher">
+    <span class="db-switcher__label">DB</span>
+
+    <label class="db-switcher__option">
+        <input type="radio"
+               name="dbProvider"
+               checked="@(_pendingProvider == DatabaseProvider.SQLite)"
+               @onchange="() => HandleProviderChange(DatabaseProvider.SQLite)" />
+        <span>SQLite</span>
+    </label>
+
+    <label class="db-switcher__option">
+        <input type="radio"
+               name="dbProvider"
+               checked="@(_pendingProvider == DatabaseProvider.SqlServer)"
+               @onchange="() => HandleProviderChange(DatabaseProvider.SqlServer)" />
+        <span>SQL Server</span>
+    </label>
+
+    <button class="db-switcher__apply"
+            disabled="@(_pendingProvider == Settings.Provider)"
+            @onclick="HandleApply">
+        Apply
+    </button>
+
+    @if (_message is not null)
+    {
+        <span class="db-switcher__status @(_ok ? "db-switcher__status--ok" : "db-switcher__status--err")">
+            @_message
+        </span>
+    }
+</div>
+
+@code {
+    private DatabaseProvider _pendingProvider;
+    private string? _message;
+    private bool _ok;
+
+    protected override void OnInitialized()
+    {
+        _pendingProvider = Settings.Provider;
+    }
+
+    private void HandleProviderChange(DatabaseProvider provider)
+    {
+        _pendingProvider = provider;
+        _message = null;
+    }
+
+    private void HandleApply()
+    {
+        try
+        {
+            Settings.Provider = _pendingProvider;
+            Settings.EnsureStorageDirectory();
+            using var context = InventoryDbContextFactory.CreateContext(Settings);
+            context.Database.EnsureCreated();
+            SettingsService.NotifyChanged();
+            _message = "Connected";
+            _ok = true;
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message.Length > 60 ? ex.Message[..60] + "…" : ex.Message;
+            _ok = false;
+        }
+    }
+}
